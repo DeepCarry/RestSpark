@@ -80,3 +80,80 @@
 @media (prefers-reduced-motion: reduce) {
   .quiet-rest *, .quiet-rest *::before, .quiet-rest *::after { transition: none !important; }
 }
+
+/* Draw both halves of the select in Chromium, retaining its keyboard and AX behavior. */
+.quiet-rest select, .quiet-rest select::picker(select) {
+  appearance: base-select;
+  --picker-ink: var(--guide-accent, var(--rest-ink));
+  --picker-card: var(--guide-card, light-dark(white, var(--rest-surface)));
+}
+.quiet-rest select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  field-sizing: content;
+}
+.quiet-rest select::picker-icon {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin: 0 3px 3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.quiet-rest select:open::picker-icon { transform: rotate(225deg); margin-block: 3px 0; }
+.quiet-rest select:open { border-color: var(--rest-accent); }
+.quiet-rest select::picker(select) {
+  box-sizing: border-box;
+  background: var(--picker-card);
+  border: 1px solid var(--rest-line);
+  border-radius: 13px;
+  padding: 4px;
+  margin-block: 8px;
+  box-shadow: 0 8px 24px #082e2526, 0 2px 5px #082e2510;
+  width: max-content;
+  min-width: max(anchor-size(width), 152px);
+  max-width: calc(100vw - 32px);
+  max-height: min(320px, calc(50dvh - 48px));
+  scrollbar-width: thin;
+  scrollbar-color: var(--rest-switch-off) transparent;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.quiet-rest select option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  min-height: 32px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--rest-ink);
+  font: 500 13px/1.5 var(--rest-font);
+  cursor: pointer;
+}
+.quiet-rest select option::checkmark { content: none; }
+.quiet-rest select option::after {
+  content: "";
+  flex: none;
+  margin-inline-start: auto;
+  width: 6px;
+  height: 11px;
+  border: solid transparent;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.quiet-rest select option:checked {
+  background: color-mix(in srgb, var(--rest-accent) 16%, var(--picker-card));
+  color: var(--picker-ink);
+  font-weight: 600;
+}
+.quiet-rest select option:checked::after { border-color: currentColor; }
+.quiet-rest select option:hover { background: color-mix(in srgb, var(--rest-accent) 10%, var(--picker-card)); }
+.quiet-rest select option:focus-visible { outline: 2px solid var(--picker-ink); outline-offset: -2px; }
+
+.quiet-rest select option:active { background: color-mix(in srgb, var(--rest-accent) 24%, var(--picker-card)); }

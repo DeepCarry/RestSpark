@@ -50,6 +50,21 @@ describe('independent break schedule', () => {
     vi.advanceTimersByTime(62 * M)
     expect(events.map(e => e.type)).toEqual(['mini', 'mini', 'mini'])
   })
+  it('moves only the upcoming preview and never repeats it or delays the break', () => {
+    setup({ microbreakNotification: true, breakNotification: true })
+    const notices = []
+    planner.on('startMicrobreakNotification', () => notices.push(Date.now()))
+    planner.on('startBreakNotification', () => notices.push(Date.now()))
+    values.microbreakNotificationInterval = 15000
+    planner.updateNotificationSchedule('microbreak')
+    vi.advanceTimersByTime(40 * M - 15000)
+    expect(notices).toEqual([40 * M - 15000])
+    values.microbreakNotificationInterval = 10000
+    planner.updateNotificationSchedule('microbreak')
+    vi.advanceTimersByTime(21 * M + 15000)
+    expect(notices).toEqual([40 * M - 15000, 61 * M - 30000])
+    expect(events.map(event => event.at)).toEqual([40 * M, 61 * M])
+  })
   it('keeps notification lead times on the same independent deadline', () => {
     setup({ microbreakNotification: true, breakNotification: true })
     vi.advanceTimersByTime(61 * M)

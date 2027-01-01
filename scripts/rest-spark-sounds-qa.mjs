@@ -110,10 +110,31 @@ async function run (player) {
   await capture('zh-CN')
   await readPlayer(`(() => {
     window.soundEvents = [];
+    window.soundMeters = [];
+    const context = new AudioContext();
+    context.resume();
     const NativeAudio = window.Audio;
     let active = 0;
     window.Audio = function (url) {
       const audio = new NativeAudio(url);
+      // Sample this element only. Do not reroute its output or record the desktop.
+      audio.addEventListener('playing', () => {
+        const meter = { url, peak: 0, samples: 0 };
+        window.soundMeters.push(meter);
+        const source = context.createMediaStreamSource(audio.captureStream());
+        const analyser = context.createAnalyser();
+        source.connect(analyser);
+        const buffer = new Float32Array(analyser.fftSize);
+        const timer = setInterval(() => {
+          analyser.getFloatTimeDomainData(buffer);
+          meter.peak = Math.max(meter.peak, Math.max(...buffer), -Math.min(...buffer));
+          meter.samples += 1;
+          if (audio.paused || audio.ended) {
+            clearInterval(timer);
+            source.disconnect();
+          }
+        }, 16);
+      }, { once: true });
       let playing = false;
       for (const event of ['playing', 'pause', 'ended', 'error']) {
         audio.addEventListener(event, () => {
@@ -142,6 +163,10 @@ async function run (player) {
     await clickPreview(id)
     assert.equal(await selected(), 'warm-chime', 'preview leaves selection alone')
     await waitForPlayback(id, offset)
+    const meters = await readPlayer('window.soundMeters')
+    const meter = meters.at(-1)
+    assert.equal(meter.url, 'audio/' + id + '.wav')
+    assert.ok(meter.peak > 0 && meter.samples > 0, id + ' emitted non-silent media samples')
   }
   let offset = (await events()).length
   await clickPreview('reverie')
@@ -182,6 +207,8 @@ async function run (player) {
   await save('silentNotifications', false)
   await save('language', 'en')
   await capture('en')
+  const meters = await readPlayer('window.soundMeters')
+  writeFileSync(join(evidence, 'media-levels.json'), JSON.stringify(meters, null, 2))
   const media = await events()
   assert.ok(media.every(e => e.active <= 1 && e.event !== 'error'))
   writeFileSync(join(evidence, 'native-media.json'), JSON.stringify(media, null, 2))

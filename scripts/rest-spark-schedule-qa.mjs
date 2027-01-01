@@ -131,7 +131,12 @@ app.whenReady().then(async () => {
     const windows = BrowserWindow.getAllWindows().filter(win => /\/(microbreak|break)\.html$/.test(win.webContents.getURL()))
     verify(windows.length <= 1, 'real short and long reminder windows never overlap')
     for (const win of windows) {
-      if (seen.has(win.id) || win.webContents.isLoading()) continue
+      if (seen.has(win.id) || win.webContents.isLoading() || !win.isVisible()) continue
+      const ready = await win.webContents.executeJavaScript(`
+        /^\\d+:\\d{2}$/.test(document.querySelector('#progress-time').textContent) &&
+        ['#close', '#postpone'].every(id => document.querySelector(id).getBoundingClientRect().height > 0)
+      `)
+      verify(ready, 'first visible break frame has a timer and both actions')
       seen.add(win.id)
       const type = win.webContents.getURL().endsWith('/microbreak.html') ? 'mini' : 'long'
       actual.push({ type, elapsed: Date.now() - started })

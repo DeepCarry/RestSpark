@@ -11,6 +11,9 @@ window.onload = async (e) => {
     (id, error) => __electronLog.error(`Rest Spark: could not play sound "${id}"`, error)
   ))
 
+  // macOS already shows the bundle icon. An explicit icon adds a second thumbnail.
+  const notificationIcon = window.runtime.platform() === 'darwin' ? {} : { icon: 'images/brand/restspark-icon-256.png' }
+
   let preview
   let previewTimeout
   const closePreview = () => {
@@ -18,13 +21,13 @@ window.onload = async (e) => {
     preview?.close()
     preview = null
   }
-  window.stretchly.onGentlePreview((title, body, silent) => {
+  window.stretchly.onGentlePreview((title, body) => {
     closePreview()
     if (Notification.permission !== 'granted') {
       __electronLog.info('Rest Spark: gentle preview unavailable without notification permission')
       return
     }
-    preview = new Notification(title, { body, silent, icon: 'images/brand/restspark-icon-256.png' })
+    preview = new Notification(title, { body, silent: true, ...notificationIcon })
     previewTimeout = setTimeout(closePreview, 7000)
   })
   window.stretchly.onCloseGentlePreview(closePreview)
@@ -59,7 +62,7 @@ window.onload = async (e) => {
     const notification = new Notification(title, {
       body: await window.i18next.t('process.newVersionAvailable'),
       silent,
-      icon: 'images/brand/restspark-icon-256.png'
+      ...notificationIcon
     })
     notification.onclick = () => window.electronApi.openExternal(BRAND.releases)
   }

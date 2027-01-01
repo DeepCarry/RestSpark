@@ -28,6 +28,7 @@ if (['p0', 'p1', 'preview', 'probe', 'strict', 'recovery', 'feedback'].includes(
     microbreakStrictMode: stage === 'strict',
     microbreakPostpone: stage !== 'strict',
     microbreakInterval: stage === 'preview' ? 14500 : 20 * 60000,
+    microbreakNotificationInterval: 10000,
     longBreakInterval: 55 * 60000,
     microbreakPostponeTime: 1600,
     allScreens: true,
@@ -37,7 +38,7 @@ if (['p0', 'p1', 'preview', 'probe', 'strict', 'recovery', 'feedback'].includes(
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 const config = () => JSON.parse(readFileSync(join(profile, 'config.json'), 'utf8'))
 const command = (...args) => app.emit('second-instance', {}, [], '', args)
-const windows = page => BrowserWindow.getAllWindows().filter(win => win.webContents.getURL().endsWith(`/${page}.html`))
+const windows = page => BrowserWindow.getAllWindows().filter(win => win.webContents.getURL().split('?')[0].endsWith(`/${page}.html`))
 const waitFor = async (predicate, description) => {
   for (let count = 0; count < 100; count++) {
     const result = await predicate()
@@ -100,6 +101,8 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate(welcome, '!document.querySelector("#prefs").hidden && document.querySelector("#chosen-preset").textContent.includes("50")'), 'deep work preview')
     await capture(welcome, 'UI-02-onboarding-preferences')
     await evaluate(welcome, 'document.querySelector("#complete").click()')
+    await waitFor(() => evaluate(welcome, '!document.querySelector("#ready").hidden && !!document.querySelector("#status").textContent'), 'guide summary')
+    await evaluate(welcome, 'document.querySelector("#done").click()')
     await waitFor(() => welcome.isDestroyed(), 'completed onboarding closes')
     assert.equal(config().microbreak, false)
     assert.equal(config().longBreakInterval, 3000000)
@@ -195,6 +198,9 @@ app.whenReady().then(async () => {
     await evaluate(preferences, 'window.settings.saveSettings("language", "en")')
     await delay(300)
     preferences.close()
+    await waitFor(() => preferences.isDestroyed(), 'preferences closed before tray reopens')
+    await delay(350)
+    app.focus({ steal: true })
     tray.emit('click')
     await visible('tray-popover')
     await status('Time until your next break')
@@ -232,7 +238,9 @@ app.whenReady().then(async () => {
       prefs.setSize(width, 740)
       await waitFor(() => evaluate(prefs, '[...document.querySelectorAll(".appearance-preview img")].every(image => image.complete && image.naturalWidth > 0)'), 'approved previews loaded')
       const fit = await evaluate(prefs, '[...document.querySelectorAll(".appearance-preview img")].map(image => getComputedStyle(image).objectFit)')
-      assert.deepEqual(fit, ['contain', 'contain', 'contain', 'contain'])
+      // The approved split crops each half. Single cards must preserve the whole image.
+      assert.deepEqual(fit, ['cover', 'cover', 'cover', 'cover'])
+      assert.ok(await evaluate(prefs, '[...document.querySelectorAll(".appearance-preview:not(.appearance-split) img")].every(img => Math.abs(img.clientHeight - img.clientWidth * img.naturalHeight / img.naturalWidth) < 2)'))
       await capture(prefs, `appearance-${width}`)
     }
     prefs.setSize(860, 740)
@@ -249,9 +257,11 @@ app.whenReady().then(async () => {
     const welcome = await visible('welcome')
     await capture(welcome, 'onboarding-preview-step-1')
     await evaluate(welcome, 'document.querySelector("[value=deep]").click(); document.querySelector("#next").click()')
-    await waitFor(() => evaluate(welcome, 'document.querySelector("#complete").textContent === "完成预览" && !document.querySelector("#prefs").hidden'), 'preview completion')
+    await waitFor(() => evaluate(welcome, 'document.querySelector("#complete").textContent === "预览效果" && !document.querySelector("#prefs").hidden'), 'preview completion')
     await capture(welcome, 'onboarding-preview-step-2')
     await evaluate(welcome, 'document.querySelector("#login").click(); document.querySelector("#complete").click()')
+    await waitFor(() => evaluate(welcome, '!document.querySelector("#ready").hidden && !!document.querySelector("#status").textContent'), 'guide summary')
+    await evaluate(welcome, 'document.querySelector("#done").click()')
     await waitFor(() => welcome.isDestroyed(), 'preview closes')
     assert.deepEqual(config(), before, 'reviewing onboarding does not write existing settings')
   } else if (stage === 'recovery') {
@@ -294,7 +304,7 @@ app.whenReady().then(async () => {
       window.Notification = class extends NativeNotification {
         constructor (title, options) {
           super(title, options)
-          const event = { title, body: options.body, shown: false, closed: false }
+          const event = { title, body: options.body, silent: options.silent, hasIcon: Object.hasOwn(options, "icon"), shown: false, closed: false }
           window.previewEvidence.notifications.push(event)
           this.addEventListener('show', () => { event.shown = true })
           this.addEventListener('close', () => { event.closed = true })
@@ -306,10 +316,25 @@ app.whenReady().then(async () => {
         }
       }
     })()`)
-    const preview = await waitFor(() => evaluate(renderer, 'window.previewEvidence.notifications[0]'), 'gentle preview sent to native Notification')
-    assert.match(preview.title, /10 秒后短休息/)
-    assert.match(preview.body, /远眺/)
-    await waitFor(() => evaluate(renderer, 'window.previewEvidence.notifications[0].shown'), 'native notification show event')
+    if (process.platform === 'darwin') {
+      const banner = await visible('advance')
+      assert.equal(banner.isFocusable(), false)
+      assert.equal(banner.isAlwaysOnTop(), true)
+      const text = () => evaluate(banner, 'document.querySelector("strong").textContent')
+      const initial = await text()
+      assert.match(initial, /^(10|9) 秒后短休息$/)
+      assert.match(await evaluate(banner, 'document.querySelector("p").textContent'), /远眺/)
+      await waitFor(async () => (await text()) !== initial, 'banner counts down')
+      assert.equal(await evaluate(renderer, 'window.previewEvidence.notifications.length'), 0)
+      await capture(banner, 'advance')
+    } else {
+      const preview = await waitFor(() => evaluate(renderer, 'window.previewEvidence.notifications[0]'), 'gentle preview sent to native Notification')
+      assert.equal(preview.silent, true)
+      assert.match(preview.title, /10 秒后短休息/)
+      assert.match(preview.body, /远眺/)
+      assert.equal(preview.hasIcon, process.platform !== 'darwin', 'macOS supplies the notification icon')
+      await waitFor(() => evaluate(renderer, 'window.previewEvidence.notifications[0].shown'), 'native notification show event')
+    }
     if (captureBanner) {
       await delay(750)
       const { x, y, width } = screen.getPrimaryDisplay().bounds
@@ -317,7 +342,11 @@ app.whenReady().then(async () => {
       backdrop.close()
     }
     command('pause', '--duration', '1h')
-    await waitFor(() => evaluate(renderer, 'window.previewEvidence.closeCalls === 1'), 'preview withdrawn on pause')
+    if (process.platform === 'darwin') {
+      await waitFor(() => windows('advance').length === 0, 'all banners withdrawn on pause')
+    } else {
+      await waitFor(() => evaluate(renderer, 'window.previewEvidence.closeCalls === 1'), 'preview withdrawn on pause')
+    }
     await delay(10500)
     const evidenceResult = await evaluate(renderer, 'window.previewEvidence')
     writeFileSync(join(evidence, 'UI-09-notification-events.json'), JSON.stringify(evidenceResult, null, 2))

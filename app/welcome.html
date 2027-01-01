@@ -6,42 +6,108 @@
   <title>Rest Spark</title>
   <link rel="stylesheet" href="css/quiet-rest.css">
   <link rel="stylesheet" href="css/prd-v1.1.css">
+  <link rel="stylesheet" href="css/guide.css">
 </head>
 <body class="quiet-rest onboarding">
-  <aside class="welcome-brand">
-    <div class="brand"><img src="images/brand/restspark-icon-256.png" alt=""><strong data-i18next="prd11.brand"></strong></div>
-    <p data-i18next="prd11.brandLine"></p>
-  </aside>
+  <label class="guide-language">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+      <circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M2.5 12h19"/>
+    </svg>
+    <select id="language">
+      <option value="auto"></option>
+      <option lang="zh-CN" value="zh-CN">简体中文</option>
+      <option lang="zh-TW" value="zh-TW">繁體中文</option>
+      <option lang="en" value="en">English</option>
+    </select>
+  </label>
   <main class="welcome-main">
-    <nav class="steps" aria-label="Setup">
+    <p id="language-error" hidden role="alert" data-i18next="prd11.saveError"></p>
+    <nav class="steps" id="steps">
       <span id="mode-step" aria-current="step" data-i18next="prd11.modeStep"></span>
-      <span id="prefs-step" data-i18next="prd11.prefsStep"></span>
+      <i aria-hidden="true"></i>
+      <span id="prefs-step" data-i18next="guide.confirm"></span>
     </nav>
     <p id="preview-note" hidden data-i18next="prd11.previewOnly"></p>
     <section id="mode">
-      <h1 tabindex="-1" data-i18next="prd11.modeHeading"></h1>
+      <h1 tabindex="-1" data-i18next="guide.heading"></h1>
+      <p class="intro" data-i18next="guide.intro"></p>
       <fieldset class="presets">
-        <legend class="sr-only" data-i18next="prd11.modeHeading"></legend>
-        <label><input type="radio" name="preset" value="eyes"><strong data-i18next="prd11.eyes"></strong><span data-i18next="prd11.eyesDetail"></span></label>
-        <label><input type="radio" name="preset" value="balanced" checked><strong data-i18next="prd11.balanced"></strong><span data-i18next="prd11.balancedDetail"></span></label>
-        <label><input type="radio" name="preset" value="deep"><strong data-i18next="prd11.deep"></strong><span data-i18next="prd11.deepDetail"></span></label>
+        <legend class="sr-only" data-i18next="guide.heading"></legend>
+        <label class="eyes">
+          <input type="radio" name="preset" value="eyes">
+          <strong data-i18next="prd11.eyes"></strong>
+          <span data-i18next="guide.eyes"></span>
+          <small id="eyes-times"></small>
+        </label>
+        <label class="balanced">
+          <input type="radio" name="preset" value="balanced" checked>
+          <strong data-i18next="prd11.balanced"></strong>
+          <span data-i18next="guide.balanced"></span>
+          <small id="balanced-times"></small>
+        </label>
+        <label class="deep">
+          <input type="radio" name="preset" value="deep">
+          <strong data-i18next="prd11.deep"></strong>
+          <span data-i18next="guide.deep"></span>
+          <small id="deep-times"></small>
+        </label>
       </fieldset>
       <div class="welcome-actions"><button class="primary" id="next" data-i18next="prd11.next"></button></div>
     </section>
     <section id="prefs" hidden>
-      <h1 tabindex="-1" data-i18next="prd11.prefsHeading"></h1>
-      <div class="setup-settings">
-        <label><span data-i18next="settingsV1.login"></span><input type="checkbox" id="login" role="switch"></label>
-        <label><span data-i18next="prd11.followFocus"></span><input type="checkbox" id="focus" role="switch" checked></label>
-        <label><span data-i18next="prd11.gentle"></span><input type="checkbox" id="notify" role="switch" checked></label>
-      </div>
+      <h1 tabindex="-1" id="plan"></h1>
       <p id="chosen-preset"></p>
+      <div class="setup-settings">
+        <label><span><span data-i18next="settingsV1.login"></span><small data-i18next="guide.loginHelp"></small></span><input type="checkbox" id="login" role="switch"></label>
+        <label><span><span data-i18next="prd11.followFocus"></span><small data-i18next="guide.focusHelp"></small></span><input type="checkbox" id="focus" role="switch" checked></label>
+        <label><span><span data-i18next="prd11.gentle"></span><small data-i18next="guide.notifyHelp"></small></span><input type="checkbox" id="notify" role="switch" checked></label>
+      </div>
+      <p id="current"></p>
       <div class="welcome-actions">
         <button id="back" data-i18next="prd11.back"></button>
-        <button id="skip" data-i18next="prd11.useDefaults"></button>
-        <button class="primary" id="complete" data-i18next="prd11.start"></button>
+        <button id="skip" data-i18next="guide.keep"></button>
+        <button class="primary" id="complete" data-i18next="guide.start"></button>
       </div>
       <p id="setup-error" role="alert" hidden data-i18next="prd11.saveError"></p>
+    </section>
+    <section id="ready" hidden>
+      <img class="brand-icon" src="images/brand/restspark-icon-256.png" alt="">
+      <h1 tabindex="-1" id="result"></h1>
+      <p id="status"></p>
+      <button id="retry" hidden data-i18next="guide.retry"></button>
+      <p id="warning" hidden data-i18next="prd11.focusUnavailable"></p>
+      <p id="login-error" role="alert" hidden data-i18next="guide.loginFailed"></p>
+      <div id="location">
+        <div class="menu-example" aria-hidden="true">
+          <svg viewBox="0 0 56 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="10" r="7"/><path d="M12 6v4l3 2M33 6h18M33 14h18"/><g fill="currentColor"><circle cx="39" cy="6" r="2.5"/><circle cx="46" cy="14" r="2.5"/></g></svg>
+          <img src="images/app-icons/restsparkTemplate@2x.png" alt="">
+          <svg viewBox="0 0 56 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 7q9-8 18 0M5 10q6-5 12 0M9 14q2-2 4 0"/><rect x="31" y="5" width="19" height="11" rx="3"/><path d="M53 9v3M35 9h9v3h-9z"/></svg>
+        </div>
+        <p data-i18next="guide.tray"></p>
+        <details><summary data-i18next="guide.missing"></summary><p data-i18next="guide.help"></p></details>
+      </div>
+      <p id="missing" hidden data-i18next="guide.hidden"></p>
+      <button id="settings" hidden data-i18next="guide.settings"></button>
+      <div class="welcome-actions">
+        <button id="try" class="primary" data-i18next="guide.try"></button>
+        <button id="done" data-i18next="guide.done"></button>
+      </div>
+      <p id="feedback" role="status"></p>
+      <p class="hint" data-i18next="guide.hint"></p>
+    </section>
+    <section id="demo" hidden>
+      <h1 data-i18next="guide.demo"></h1>
+      <p id="kind"></p>
+      <div class="clock">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="54"/>
+          <circle id="ring" cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="100"/>
+        </svg>
+        <strong id="remaining" role="timer" aria-live="off"></strong>
+        <img src="images/brand/restspark-mark-teal.svg" alt="">
+      </div>
+      <p id="idea"></p>
+      <button id="end" data-i18next="guide.end"></button>
     </section>
   </main>
   <script type="module" src="welcome-renderer.js"></script>

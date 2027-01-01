@@ -300,6 +300,7 @@
             </span>
           </label>
         </div>
+        <p class="schedule-notice" role="alert" hidden data-i18next="preferences.schedule.cantDisableBoth"></p>
         <div class="schedule-times">
           <div class="settings-row" >
             <div class="settings-row__label">
@@ -355,6 +356,15 @@
             </span>
           </label>
         </div>
+        <div class="settings-row">
+          <div class="settings-row__label">
+            <label for="microbreakNotificationInterval" data-i18next="settingsV1.leadTime"></label>
+            <p id="microbreakPreviewHint" data-i18next="settingsV1.previewHint"></p>
+          </div>
+          <div class="settings-row__control">
+            <select class="settings-select" id="microbreakNotificationInterval" aria-describedby="microbreakPreviewHint" data-preview-lead></select>
+          </div>
+        </div>
         <div class="settings-row settings-switch" >
           <input type="checkbox" id="enablePostponeMini" value="microbreakPostpone" class="">
           <label for="enablePostponeMini">
@@ -386,6 +396,7 @@
             </span>
           </label>
         </div>
+        <p class="schedule-notice" role="alert" hidden data-i18next="preferences.schedule.cantDisableBoth"></p>
         <div class="schedule-times">
           <div class="settings-row" >
             <div class="settings-row__label">
@@ -440,6 +451,15 @@
             <span class="switch-track" aria-hidden="true">
             </span>
           </label>
+        </div>
+        <div class="settings-row">
+          <div class="settings-row__label">
+            <label for="breakNotificationInterval" data-i18next="settingsV1.leadTime"></label>
+            <p id="breakPreviewHint" data-i18next="settingsV1.previewHint"></p>
+          </div>
+          <div class="settings-row__control">
+            <select class="settings-select" id="breakNotificationInterval" aria-describedby="breakPreviewHint" data-preview-lead></select>
+          </div>
         </div>
         <div class="settings-row settings-switch" >
           <input type="checkbox" id="enablePostponeLong" value="breakPostpone" class="">

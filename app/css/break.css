@@ -98,7 +98,14 @@ body.break-health-mode::after { content: ''; position: fixed; inset: 0; z-index:
   .break-actions button { font-size: 16px; padding: 12px 18px; }
   .microbreak-idea, .break-idea { font-size: 26px; }
 }
-@media (max-height: 520px) {
+/* Keep both actions in the first viewport alongside the portrait. */
+@media (max-height: 720px) {
+  .break-text { font-size: 16px; margin-top: 8px; }
+  .break-actions { gap: 12px; }
+  .break-actions button { font-size: 16px; padding: 12px 16px; }
+  .rest-badge { padding: 6px 16px; font-size: 16px; }
+}
+@media (max-height: 640px) {
   body.quiet-break { --rest-break-padding: 16px; }
   .breaks { gap: 12px; }
   .timer { width: 136px; margin: 12px auto; }
@@ -110,7 +117,25 @@ body.break-health-mode::after { content: ''; position: fixed; inset: 0; z-index:
 
 .ring-start { stop-color: var(--rest-mint); }
 .ring-end { stop-color: var(--rest-accent); }
-.break-actions button:focus-visible .tiptext { visibility: visible; }
+/* Reserve space over the action row so the shortcut never covers the idea. */
+.break-actions { margin-top: max(0px, calc(32px - 3vh)); }
+.break-actions .tooltip.top .tiptext {
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 2px 8px;
+  background: var(--rest-ink);
+  color: var(--rest-background);
+  border-radius: 7px;
+  font: 500 13px/18px var(--rest-font);
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+}
+.break-actions .tiptext::after { display: none; }
+.break-actions button:is(:hover, :focus-visible):enabled .tiptext:not(:empty) { visibility: visible; }
+.break-actions:has(#postpone:enabled:not(.hidden)) #close .tiptext { visibility: hidden; }
 @media (prefers-color-scheme: dark) {
   .break-actions button:not(.push) img,
   .rest-badge img,

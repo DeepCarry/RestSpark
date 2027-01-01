@@ -7,6 +7,13 @@ describe('Rest Spark native macOS tray status', () => {
   })
   it('retains time/progress/paused status without modifying approved logo geometry', async () => {
     const { trayStatusTitle } = await import('../app/utils/restSparkTray.js')
+    for (const trayIconStyle of ['default', 'progress', 'time']) {
+      expect(trayStatusTitle({ trayIconStyle, previewSeconds: 30 })).toBe('30s')
+      expect(trayStatusTitle({ trayIconStyle, previewSeconds: 1 })).toBe('1s')
+      expect(trayStatusTitle({ trayIconStyle, previewSeconds: 1, paused: true })).toBe('Ⅱ')
+      expect(trayStatusTitle({ trayIconStyle, previewSeconds: 1, reference: 'finishBreak' })).toBe('')
+    }
+    expect(trayStatusTitle({ trayIconStyle: 'progress', percentage: 32, previewSeconds: 0 })).toBe('32%')
     expect(trayStatusTitle({ paused: false, trayIconStyle: 'default' })).toBe('')
     expect(trayStatusTitle({ paused: true, trayIconStyle: 'time', timeToBreak: 7 })).toBe('Ⅱ')
     expect(trayStatusTitle({ trayIconStyle: 'time', timeToBreak: 7, reference: 'startMicrobreak' })).toBe('7')

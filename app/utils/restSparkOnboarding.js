@@ -32,3 +32,16 @@ export function presetForSchedule (settings) {
   }
   return 'custom'
 }
+
+export function guideStatus (state) {
+  if (state.active) return 'onBreak'
+  if (state.upcoming) return 'upcoming'
+  if (state.paused) return 'paused'
+  if (state.blocked) return state.blocked
+  if (!state.enabled) return 'noBreak'
+  return Number.isFinite(state.nextAt) && state.duration > 0 ? 'running' : 'pending'
+}
+
+export function previewSeconds (elapsed) {
+  return Math.max(0, Math.ceil((10000 - elapsed) / 1000))
+}

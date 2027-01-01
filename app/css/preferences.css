@@ -62,8 +62,7 @@ h1, h2, h3, p { margin: 0; }
 .quiet-preferences :is(button, select, input) { font-family: var(--rest-font); font-size: var(--settings-text-size); }
 .quiet-preferences :is(button, select) { color: var(--rest-ink); background: var(--rest-surface); border: 1px solid var(--rest-line); border-radius: var(--settings-control-radius); min-height: var(--settings-control-height); box-shadow: 0 1px 2px #083e3210; }
 .quiet-preferences button { padding: 8px 14px; cursor: pointer; font-weight: 500; }
-.quiet-preferences select { padding: 8px 30px 8px 12px; max-width: 100%; min-width: 112px; width: auto; appearance: auto; cursor: pointer; }
-.quiet-preferences option { background: var(--rest-background); color: var(--rest-ink); }
+.quiet-preferences select { padding: 8px 12px; max-width: 100%; min-width: 112px; width: auto; cursor: pointer; }
 .quiet-preferences :is(button, select, a, summary, input):focus-visible { outline: 3px solid var(--rest-accent); outline-offset: 3px; }
 .quiet-preferences :is(button, select):disabled { opacity: .5; cursor: default; }
 /* The native input remains focusable and labeled; the visual track is decorative. */

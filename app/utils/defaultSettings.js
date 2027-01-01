@@ -11,7 +11,7 @@ export default {
   breakNotification: true,
   microbreakNotification: true,
   breakNotificationInterval: 30000,
-  microbreakNotificationInterval: 10000,
+  microbreakNotificationInterval: 30000,
   microbreak: true,
   break: true,
   microbreakStrictMode: false,

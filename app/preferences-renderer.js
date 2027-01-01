@@ -181,11 +181,18 @@ window.onload = async (e) => {
     const isNegative = checkbox.classList.contains('negative')
     checkbox.checked = isNegative ? !settings[checkbox.value] : settings[checkbox.value]
     checkbox.onchange = async () => {
-      if (checkbox.classList.contains('enabletype') && !document.querySelector('.enabletype:checked')) {
-        checkbox.checked = true
-        window.alert(await window.i18next.t('preferences.schedule.cantDisableBoth'))
-        return
+      if (checkbox.classList.contains('enabletype')) {
+        document.querySelectorAll('.schedule-notice').forEach(note => { note.hidden = true })
+        if (!document.querySelector('.enabletype:checked')) {
+          checkbox.checked = true
+          const notice = checkbox.closest('.settings-card').querySelector('.schedule-notice')
+          notice.hidden = false
+          notice.scrollIntoView?.({ block: 'nearest' })
+          return
+        }
       }
+      const lead = document.getElementById(checkbox.value + 'Interval')
+      if (lead?.hasAttribute('data-preview-lead')) lead.disabled = !checkbox.checked
       window.settings.saveSettings(checkbox.value,
         isNegative ? !checkbox.checked : checkbox.checked)
     }
@@ -218,6 +225,16 @@ window.onload = async (e) => {
   document.querySelector('#trayIconStyle').value = settings.trayIconStyle
   document.querySelector('#trayIconStyle').onchange = (event) => {
     window.settings.saveSettings('trayIconStyle', event.target.value)
+  }
+
+  for (const select of document.querySelectorAll('[data-preview-lead]')) {
+    const current = Number(settings[select.id])
+    const choices = new Set([10000, 15000, 30000, 60000])
+    if (current >= 0) choices.add(current)
+    select.replaceChildren(...Array.from(choices, ms => new window.Option('', String(ms))))
+    select.value = String(current)
+    select.disabled = !settings[select.id.replace(/Interval$/, '')]
+    select.onchange = () => window.settings.saveSettings(select.id, Number(select.value))
   }
 
   const morning = document.querySelector('#morningHour')
@@ -323,11 +340,16 @@ function updateLocaleLabels (language) {
     'zh-TW': 'Traditional Chinese'
   }
   for (const option of document.querySelectorAll('#language option')) {
-    if (englishNames) {
-      option.label = englishNamesByCode[option.value] ?? englishNames.of(option.value) ?? option.textContent
-    } else {
-      option.removeAttribute('label')
-    }
+    option.dataset.nativeName ??= option.textContent
+    option.textContent = englishNames
+      ? englishNamesByCode[option.value] ?? englishNames.of(option.value) ?? option.dataset.nativeName
+      : option.dataset.nativeName
+  }
+
+  for (const option of document.querySelectorAll('[data-preview-lead] option')) {
+    const ms = Number(option.value)
+    const unit = ms === 60000 ? 'minute' : 'second'
+    option.textContent = new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'long' }).format(ms === 60000 ? 1 : ms / 1000)
   }
 
   const formatHour = new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit' })

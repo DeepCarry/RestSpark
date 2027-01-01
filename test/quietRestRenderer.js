@@ -27,11 +27,23 @@ for (const [file, which, idea] of [
         postponeBreak: postpone,
         sanitizeIdea: x => typeof x === 'string' ? x : '',
         signalLoaded: vi.fn(),
+        onShortcut: showShortcut => showShortcut('CmdOrCtrl+X'),
         onEnterManualAwait: callback => { manual = callback }
       }
+      // JSDOM also fires load asynchronously. Install the renderer only after
+      // that event so the explicit onload below initializes exactly once.
+      if (document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load', resolve, { once: true }))
       vi.resetModules()
       await import(`../app/${file}-renderer.js`)
+      let frames = 0
+      window.requestAnimationFrame = draw => {
+        expect(window.breaks.signalLoaded).not.toHaveBeenCalled()
+        expect(document.querySelector('#progress-time').textContent).not.toBe('')
+        draw(++frames * 16)
+      }
       await window.onload({})
+      expect(frames).toBe(2)
+      expect(window.breaks.signalLoaded).toHaveBeenCalledTimes(1)
     }
     afterEach(() => {
       vi.clearAllTimers()
@@ -48,6 +60,7 @@ for (const [file, which, idea] of [
     })
     it('shows the configured duration immediately and updates clock and ring', async () => {
       await load()
+      expect(document.querySelector('.tiptext').textContent).toBe('⌘+X')
       expect(document.querySelector('#progress-time').textContent).toBe('00:20')
       expect(document.querySelector('#progress').value).toBe(10000)
       await vi.advanceTimersByTimeAsync(10000)

@@ -151,7 +151,8 @@ export async function initScheduleEditors (document, initialSettings) {
     panel.showPopover?.()
     editor.trigger.setAttribute('aria-expanded', 'true')
     positionPanel()
-    panel.querySelector('button')?.focus()
+    const selected = panel.querySelector('[aria-pressed=true]') || panel.querySelector('button')
+    selected?.focus()
   }
   for (const editor of editors) {
     listen(editor.input, 'input', () => begin(editor))
@@ -172,6 +173,27 @@ export async function initScheduleEditors (document, initialSettings) {
       editor.input.focus()
     }))
   }
+  listen(panel, 'keydown', event => {
+    const buttons = [...panel.querySelectorAll('button')]
+    const index = buttons.indexOf(event.target)
+    if (index < 0) return
+    const targets = {
+      Home: 0,
+      End: buttons.length - 1,
+      ArrowLeft: index - 1,
+      ArrowRight: index + 1,
+      ArrowUp: Math.max(0, index - 2),
+      ArrowDown: Math.min(index + 2, buttons.length - 1)
+    }
+    if (Object.hasOwn(targets, event.key)) {
+      event.preventDefault()
+      buttons[targets[event.key]]?.focus()
+    }
+  })
+  listen(panel, 'focusout', event => {
+    if (event.relatedTarget && !panel.contains(event.relatedTarget) && event.relatedTarget !== panelOwner?.trigger) closePanel()
+  })
+  listen(win, 'blur', () => closePanel())
   listen(document, 'click', event => {
     if (panelOwner?.root.contains(event.target) || panel.contains(event.target)) return
     closePanel()

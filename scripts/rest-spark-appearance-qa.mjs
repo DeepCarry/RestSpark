@@ -153,6 +153,12 @@ app.whenReady().then(async () => {
       }
 
       await showPage('theme')
+      await until('preferences keyboard focus', () => {
+        app.focus({ steal: true })
+        prefs.show()
+        prefs.focus()
+        return prefs.isFocused()
+      })
       prefs.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' })
       prefs.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' })
       await until('visible keyboard focus', () => js("Boolean(document.querySelector(':focus-visible'))"))
@@ -236,6 +242,14 @@ app.whenReady().then(async () => {
           await choose('light')
         }
         const win = await begin(type, file, '起身，舒展一下')
+        // On a 4:3 QA desktop the artwork is intentionally hidden. Check this
+        // state, then exercise both landscape themes in a wider real window.
+        const compact = await evaluate(win, "matchMedia('(max-width: 680px), (max-aspect-ratio: 3/2)').matches")
+        if (compact) {
+          verify(!(await breakState(win)).image, type + ': compact layout hides portrait')
+          await capture(win, 'compact-' + type)
+          win.setContentSize(940, 580)
+        }
         const light = await waitPortrait(win, false)
         await capture(win, `break-${type}-light`)
         await checkBreakLayout(win, type, false)
@@ -297,6 +311,7 @@ app.whenReady().then(async () => {
       await save('transparentMode', true)
       await save('showBreaksAsRegularWindows', false)
       const english = await begin('long', 'break', 'Stand up and stretch')
+      english.setContentSize(940, 580)
       await waitPortrait(english, true)
       const englishBreak = await evaluate(english, `({
         title: document.querySelector('.break-idea').textContent,
@@ -304,7 +319,15 @@ app.whenReady().then(async () => {
         opacity: getComputedStyle(document.body).getPropertyValue('--rest-opacity').trim()
       })`)
       verify(englishBreak.title === 'Stand up and stretch' && /postpone/i.test(englishBreak.postpone) && Number(englishBreak.opacity) === config().opacity, 'native frameless Night Mint window uses English actions and the saved transparency')
+      const checkActions = async () => verify(await evaluate(english, `['postpone', 'close'].every(id => {
+        const rect = document.getElementById(id).getBoundingClientRect()
+        return rect.width >= 24 && rect.height >= 24 && rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth
+      })`), 'English long break actions fully visible without scrolling')
+      await checkActions()
       await capture(english, 'break-long-english-transparent')
+      await evaluate(english, "document.querySelector('.break-text').textContent = 'Art therapy is known to have great mental health benefits, especially when it comes to stress management. How about writing a quick poem, taking a picture or painting something small?'")
+      await checkActions()
+      await capture(english, 'break-long-english-wrap')
       await evaluate(english, "document.querySelector('#postpone').click()")
       await until('English break closes', () => english.isDestroyed())
       await save('language', 'zh-CN')

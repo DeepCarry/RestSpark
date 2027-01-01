@@ -1,7 +1,7 @@
 import {
   app, nativeTheme, BrowserWindow, Menu, ipcMain,
   screen, shell, dialog, globalShortcut, Tray,
-  powerMonitor, nativeImage
+  powerMonitor, nativeImage, systemPreferences
 } from 'electron'
 import { EventEmitter } from 'node:events'
 import { readFile, writeFile, existsSync, mkdirSync } from 'node:fs'
@@ -21,6 +21,7 @@ import {
 } from './utils/utils.js'
 import IdeasLoader from './utils/ideasLoader.js'
 import { pauseChoices, popoverBounds } from './utils/restSparkPopover.js'
+import { guideLanguages, guideLanguage, initialLanguage } from './utils/guideLanguage.js'
 import { onboardingPatch, presetForSchedule, shouldShowOnboarding } from './utils/restSparkOnboarding.js'
 import { breakActions } from './utils/breakActions.js'
 import BreaksPlanner from './breaksPlanner.js'
@@ -34,6 +35,7 @@ import { saveSchedulePatch } from './utils/scheduleControls.js'
 import { migrateSoundSettings } from './utils/restSparkSounds.js'
 import { migrateMintTheme, normalizeThemeSource } from './utils/settingsTheme.js'
 import StatusMessages from './utils/statusMessages.js'
+import { showAdvanceBanners } from './utils/advanceBanner.js'
 import DisplayManager from './utils/displayManager.js'
 import { BRAND } from './utils/brand.js'
 import { configureBrandIdentity, migrateLegacyProfile, readSavedOpenAtLogin, resolveLoginPreference } from './utils/brandProfile.js'
@@ -93,6 +95,8 @@ let trayPanel = null
 let trayPanelOptions = false
 let powerMonitoringStarted = false
 let gentlePreviewType = null
+let advanceBanners
+let previewTick
 let trayUpdateIntervalObj = null
 
 if (insideWindowsPortable()) {
@@ -212,6 +216,7 @@ app.on('window-all-closed', () => {
   // do nothing, so app wont get closed
 })
 app.on('before-quit', (event) => {
+  cancelGentlePreview()
   if (!breakPlanner || !settings) {
     globalShortcut.unregisterAll()
     return
@@ -342,7 +347,8 @@ async function initialize (isAppStart = true) {
       },
       watch: true
     })
-    if (!savedScheduleSettings && app.getLocale().toLowerCase().startsWith('zh')) settings.set('language', 'zh-CN')
+    const language = initialLanguage(savedScheduleSettings, systemLanguages())
+    if (language !== savedScheduleSettings?.language) settings.set({ language, followSystemLanguage: true })
     const savedSettings = settings.store
     const migratedSounds = migrateSoundSettings(savedSettings)
     if (migratedSounds !== savedSettings) settings.store = migratedSounds
@@ -476,12 +482,21 @@ async function initialize (isAppStart = true) {
   updateTray()
 }
 
+function systemLanguages () {
+  // The packaged app's locale can be English even on a Chinese desktop.
+  const preferred = process.platform === 'darwin'
+    ? systemPreferences.getUserDefault('AppleLanguages', 'array')
+    : []
+  return [...(preferred || []), ...app.getPreferredSystemLanguages(), app.getLocale()]
+}
+
 function startI18next () {
   i18next
     .use(Backend)
     .init({
       lng: settings.get('language'),
       fallbackLng: 'en',
+      preload: guideLanguages,
       debug: !app.isPackaged,
       backend: {
         loadPath: join(__dirname, '/locales/{{lng}}.json'),
@@ -508,6 +523,7 @@ function startPowerMonitoring () {
   for (const [reason, start, stop] of [['suspend', 'suspend', 'resume'], ['lock', 'lock-screen', 'unlock-screen']]) {
     let transition = 0
     powerMonitor.on(start, () => {
+      interruptGuide()
       transition += 1
       if (settings.get('pauseForSuspendOrLock')) breakPlanner.setPowerBlock(reason, true)
     })
@@ -619,28 +635,72 @@ ipcMain.on('open-onboarding', event => {
 
 ipcMain.handle('onboarding-is-preview', event => event.sender === welcomeWin?.webContents && welcomePreview)
 
-ipcMain.handle('complete-onboarding', (event, preset, preferences) => {
-  if (event.sender !== welcomeWin?.webContents) return false
-  if (welcomePreview) {
-    setImmediate(() => welcomeWin?.close())
-    return true
+ipcMain.handle('guide-language', async (event, choice) => {
+  if (event.sender !== welcomeWin?.webContents) return null
+  const auto = choice === 'auto'
+  if (!auto && !guideLanguages.includes(choice)) return null
+  const language = auto ? guideLanguage(systemLanguages()) : choice
+  if (!welcomePreview) {
+    settings.set({ language, followSystemLanguage: auto })
+    await i18next.changeLanguage(language)
   }
-  if (!showOnboarding) return false
+  return language
+})
+
+function interruptGuide () {
+  welcomeWin?.webContents.send('interrupt-guide')
+}
+
+ipcMain.handle('guide-state', event => {
+  if (event.sender !== welcomeWin?.webContents) return null
+  const snapshot = traySnapshot()
+  return {
+    preset: snapshot.preset,
+    enabled: snapshot.cadence.some(item => item.enabled),
+    short: snapshot.cadence[0].enabled,
+    paused: breakPlanner.isPaused,
+    pauseUntil: snapshot.pauseUntil,
+    blocked: snapshot.blockers[0],
+    sleeping: snapshot.blockers.includes('power'),
+    focusUnknown: snapshot.focus === 'unknown' && settings.get('monitorDnd'),
+    tray: Boolean(appIcon && !appIcon.isDestroyed()),
+    upcoming: Boolean(gentlePreviewType),
+    active: Boolean(activeBreak || snapshot.active),
+    nextAt: snapshot.nextAt,
+    duration: snapshot.duration,
+    type: snapshot.type
+  }
+})
+
+ipcMain.on('guide-settings', event => {
+  if (event.sender === welcomeWin?.webContents && !showOnboarding) createPreferencesWindow()
+})
+
+ipcMain.handle('complete-onboarding', async (event, preset, preferences) => {
+  if (event.sender !== welcomeWin?.webContents || welcomePreview || !showOnboarding) return false
   const patch = onboardingPatch(preset, preferences)
   if (!patch) return false
-  const previousLogin = settings.get('openAtLogin')
-  settings.set(patch)
+  // Persist the independent plan first. Never turn a rejected login request
+  // into a saved preference that will silently be retried at next launch.
+  const { openAtLogin, ...plan } = patch
+  settings.set(plan)
   showOnboarding = false
   if (preset !== null) {
-    if (patch.openAtLogin !== previousLogin) {
-      autostartManager.setAutostartEnabled(patch.openAtLogin).catch(error => log.error('Rest Spark: setting login item', error))
-    }
     breakPlanner.doNotDisturb(patch.monitorDnd)
     breakPlanner.replan()
   }
   updateTray()
-  setImmediate(() => welcomeWin?.close())
-  return true
+  if (preset !== null && openAtLogin !== settings.get('openAtLogin')) {
+    try {
+      await autostartManager.setAutostartEnabled(openAtLogin)
+      if (await autostartManager.autoLaunchStatus() !== openAtLogin) return { loginFailed: true }
+      settings.set('openAtLogin', openAtLogin)
+    } catch (error) {
+      log.error('Rest Spark: setting login item', error)
+      return { loginFailed: true }
+    }
+  }
+  return { loginFailed: false }
 })
 
 function createContributorSettingsWindow () {
@@ -731,23 +791,45 @@ function startGentlePreview (type) {
     breakPlanner.nextBreakAfterNotification()
     return
   }
-  const seconds = Math.ceil(breakPlanner.notificationLead / 1000)
+  const seconds = Math.ceil((breakPlanner.pendingStartAt - Date.now()) / 1000)
+  if (seconds <= 0) {
+    breakPlanner.nextBreakAfterNotification()
+    return
+  }
   const duration = settings.get(`${type}Duration`)
   const unit = duration < 60000 ? 'second' : 'minute'
   const time = new Intl.NumberFormat(i18next.language || settings.get('language'), { style: 'unit', unit })
     .format(duration / (unit === 'minute' ? 60000 : 1000))
-  const title = i18next.t(type === 'microbreak' ? 'prd11.shortPreview' : 'prd11.longPreview', { seconds })
+  const title = i18next.t(type === 'microbreak' ? 'prd11.shortPreview' : 'prd11.longPreview', { seconds: process.platform === 'darwin' ? '__seconds__' : seconds })
   const body = i18next.t(type === 'microbreak' ? 'prd11.shortPreviewBody' : 'prd11.longPreviewBody', { time })
+  interruptGuide()
+  cancelGentlePreview()
   gentlePreviewType = type
-  processWin?.webContents.send('show-gentle-preview', title, body, settings.get('silentNotifications'))
   breakPlanner.nextBreakAfterNotification()
+  if (process.platform === 'darwin') {
+    advanceBanners = showAdvanceBanners({
+      screen,
+      BrowserWindow,
+      targets: () => settings.get('allScreens') ? screen.getAllDisplays() : [displayManager.getTargetDisplay()],
+      page: join(__dirname, 'advance.html'),
+      title,
+      body,
+      deadline: breakPlanner.pendingStartAt,
+      onError: error => log.error('Rest Spark: advance banner', error)
+    })
+  } else {
+    processWin?.webContents.send('show-gentle-preview', title, body)
+  }
   updateTray()
 }
 
 function cancelGentlePreview () {
   if (!gentlePreviewType) return
   gentlePreviewType = null
-  processWin?.webContents.send('close-gentle-preview')
+  clearTimeout(previewTick)
+  advanceBanners?.close()
+  advanceBanners = null
+  if (process.platform !== 'darwin') processWin?.webContents.send('close-gentle-preview')
 }
 
 function getBlurredBackgroundWindowOptions () {
@@ -807,6 +889,7 @@ function startMicrobreak () {
   const modalPath = 'file://' + join(__dirname, '/microbreak.html')
   microbreakWins = []
   const session = { type: 'microbreak', started: Date.now(), breakDuration, strictMode, postponable, postponableDurationPercent, ready: false }
+  interruptGuide()
   activeBreak = session
 
   const idea = nextIdea || (settings.get('ideas') ? microbreakIdeas.randomElement : [''])
@@ -899,6 +982,7 @@ function startMicrobreak () {
         }
         log.info('Stretchly: starting Mini break')
       }
+      event.sender.send('break-shortcut', session.shortcut || '')
       if (!settings.get('fullscreen') && process.platform !== 'darwin') {
         setTimeout(() => {
           microbreakWinLocal?.center()
@@ -910,7 +994,7 @@ function startMicrobreak () {
     microbreakWinLocal.once('closed', () => ipcMain.off('mini-break-loaded', onLoaded))
 
     const markLoaded = loadBreakWindow(session, microbreakWinLocal, modalPath)
-    microbreakWinLocal.setVisibleOnAllWorkspaces(true)
+    displayManager.configureBreakSpaces(microbreakWinLocal)
     microbreakWinLocal.setAlwaysOnTop(!showBreaksAsRegularWindows, 'pop-up-menu')
     if (microbreakWinLocal) {
       microbreakWinLocal.on('close', (e) => {
@@ -955,6 +1039,7 @@ function startBreak () {
   const modalPath = 'file://' + join(__dirname, '/break.html')
   breakWins = []
   const session = { type: 'break', started: Date.now(), breakDuration, strictMode, postponable, postponableDurationPercent, ready: false }
+  interruptGuide()
   activeBreak = session
 
   const defaultNextIdea = settings.get('ideas') ? breakIdeas.randomElement : ['', '']
@@ -1049,6 +1134,7 @@ function startBreak () {
         log.info('Stretchly: starting Long break')
       }
 
+      event.sender.send('break-shortcut', session.shortcut || '')
       if (!settings.get('fullscreen') && process.platform !== 'darwin') {
         setTimeout(() => {
           breakWinLocal?.center()
@@ -1060,7 +1146,7 @@ function startBreak () {
     breakWinLocal.once('closed', () => ipcMain.off('long-break-loaded', onLoaded))
 
     const markLoaded = loadBreakWindow(session, breakWinLocal, modalPath)
-    breakWinLocal.setVisibleOnAllWorkspaces(true)
+    displayManager.configureBreakSpaces(breakWinLocal)
     breakWinLocal.setAlwaysOnTop(!showBreaksAsRegularWindows, 'pop-up-menu')
     if (breakWinLocal) {
       breakWinLocal.on('close', (e) => {
@@ -1344,19 +1430,26 @@ function traySnapshot () {
   }
 }
 
-function placeTrayPanel (view) {
+function placeTrayPanel (view, contentHeight) {
   const anchor = appIcon.getBounds()
   const { workArea } = screen.getDisplayMatching(anchor)
-  const bounds = popoverBounds(anchor, workArea, view)
+  const bounds = popoverBounds(anchor, workArea, view, contentHeight)
   const current = trayPanel.getBounds()
   if (Object.keys(bounds).some(key => bounds[key] !== current[key])) trayPanel.setBounds(bounds)
   trayPanel.view = view
 }
 
+function hideTrayPanel () {
+  if (!trayPanel?.isVisible()) return
+  trayPanel.webContents.send('popover-visibility', false)
+  trayPanel.hide()
+  updateToolTip()
+}
+
 async function toggleTrayPanel () {
   if (activeBreak?.strictMode && !settings.get('showTrayMenuInStrictMode')) return
   if (trayPanel?.isVisible()) {
-    trayPanel.hide()
+    hideTrayPanel()
     return
   }
   if (trayPanel?.webContents.isLoading()) return
@@ -1378,13 +1471,20 @@ async function toggleTrayPanel () {
       webPreferences: { preload: join(__dirname, 'tray-popover-preload.mjs'), sandbox: false }
     })
     trayPanel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-    trayPanel.on('blur', () => trayPanel?.hide())
-    trayPanel.on('hide', () => trayPanel?.webContents.send('popover-visibility', false))
-    trayPanel.on('closed', () => { trayPanel = null })
+    // A native blur from the previous dismissal can arrive after a rapid reopen.
+    const panel = trayPanel
+    panel.on('blur', () => setImmediate(() => {
+      if (panel === trayPanel && !panel.isFocused()) hideTrayPanel()
+    }))
+    panel.on('closed', () => {
+      trayPanel = null
+      updateToolTip()
+    })
     await trayPanel.loadFile(join(__dirname, 'tray-popover.html'))
   }
   if (!appIcon || !trayPanel) return
   placeTrayPanel(traySnapshot().view)
+  appIcon.setToolTip('')
   trayPanel.show()
   trayPanel.webContents.send('popover-visibility', true)
 }
@@ -1395,8 +1495,14 @@ ipcMain.handle('popover-read', event => {
   if (event.sender !== trayPanel?.webContents || !trayPanel.isVisible()) return null
   breakPlanner.checkManualPause()
   const state = traySnapshot()
-  if (state.view !== trayPanel.view) placeTrayPanel(state.view)
+  trayPanel.view = state.view
   return state
+})
+
+ipcMain.on('popover-size', (event, view, height) => {
+  if (!appIcon || event.sender !== trayPanel?.webContents || !trayPanel.isVisible()) return
+  if (view !== trayPanel.view || !Number.isFinite(height) || height <= 0) return
+  placeTrayPanel(view, height * trayPanel.webContents.getZoomFactor())
 })
 
 ipcMain.handle('popover-action', (event, action, choice) => {
@@ -1423,16 +1529,16 @@ ipcMain.handle('popover-action', (event, action, choice) => {
       break
     case 'rest':
       if (!state.canRest) return false
-      trayPanel.hide()
+      hideTrayPanel()
       if (settings.get('microbreak')) skipToMicrobreak()
       else skipToBreak()
       break
     case 'settings':
-      trayPanel.hide()
+      hideTrayPanel()
       createPreferencesWindow()
       break
     case 'dismiss':
-      trayPanel.hide()
+      hideTrayPanel()
       break
     default:
       return false
@@ -1440,8 +1546,18 @@ ipcMain.handle('popover-action', (event, action, choice) => {
   return true
 })
 
+// Follow the planner deadline even if a timer fires late. Only redraw the title per second.
+function updateTrayTitle () {
+  clearTimeout(previewTick)
+  if (!appIcon || process.platform !== 'darwin') return
+  const remaining = gentlePreviewType ? breakPlanner.pendingStartAt - Date.now() : 0
+  const title = trayStatusTitle({ ...trayIconParams(), previewSeconds: Math.ceil(remaining / 1000) })
+  appIcon.setTitle(title, { fontType: 'monospacedDigit' })
+  if (remaining > 0) previewTick = setTimeout(updateTrayTitle, remaining % 1000 || 1000)
+}
+
 function updateTray () {
-  if (gentlePreviewType && (breakPlanner?.autoBlocked || !settings?.get(`${gentlePreviewType}Notification`))) cancelGentlePreview()
+  if (gentlePreviewType && (!breakPlanner.previewHandled || breakPlanner.autoBlocked || !settings?.get(`${gentlePreviewType}Notification`))) cancelGentlePreview()
   if (process.platform === 'darwin') {
     if (app.dock.isVisible) {
       app.dock.hide()
@@ -1454,14 +1570,19 @@ function updateTray () {
 
   if (settings.get('showTrayIcon')) {
     if (!appIcon) {
-      appIcon = new Tray(trayImage())
+      try {
+        appIcon = new Tray(trayImage())
+      } catch (error) {
+        log.error('Rest Spark: menu bar icon unavailable', error)
+        return
+      }
       appIcon.on('double-click', () => {
         createPreferencesWindow()
       })
       if (process.platform === 'darwin') {
         appIcon.on('click', () => toggleTrayPanel().catch(error => log.error('Rest Spark: opening tray panel', error)))
         appIcon.on('right-click', () => {
-          trayPanel?.hide()
+          hideTrayPanel()
           appIcon.popUpContextMenu(Menu.buildFromTemplate(currentTrayMenuTemplate))
         })
       } else {
@@ -1472,7 +1593,7 @@ function updateTray () {
       trayUpdateIntervalObj = setInterval(updateTray, 10000)
     }
 
-    if (process.platform === 'darwin') appIcon.setTitle(trayStatusTitle(trayIconParams()), { fontType: 'monospacedDigit' })
+    updateTrayTitle()
     updateToolTip()
 
     const newTrayIconPath = trayIconPath()
@@ -1641,6 +1762,8 @@ function getTrayMenuTemplate () {
 }
 
 function updateToolTip () {
+  // Periodic status refreshes must not put the native tooltip over the panel.
+  if (!appIcon || appIcon.isDestroyed() || trayPanel?.isVisible()) return
   let trayMessage = i18next.t('main.toolTipHeader')
   const message = new StatusMessages({
     breakPlanner,
@@ -1651,9 +1774,7 @@ function updateToolTip () {
   if (message !== '') {
     trayMessage += '\n\n' + message
   }
-  if (appIcon) {
-    appIcon.setToolTip(trayMessage)
-  }
+  appIcon.setToolTip(trayMessage)
 }
 
 function isCurrentBreakSender (type, sender) {
@@ -1718,6 +1839,7 @@ ipcMain.on('save-setting', function (event, key, value) {
   }
 
   if (key === 'language') {
+    settings.set('followSystemLanguage', false)
     i18next.changeLanguage(value)
   }
 
@@ -1732,8 +1854,8 @@ ipcMain.on('save-setting', function (event, key, value) {
     } else {
       clearInterval(trayUpdateIntervalObj)
       trayUpdateIntervalObj = null
-      trayPanel?.hide()
-      appIcon.destroy()
+      hideTrayPanel()
+      appIcon?.destroy()
       appIcon = null
     }
   }
@@ -1748,6 +1870,7 @@ ipcMain.on('save-setting', function (event, key, value) {
   }
 
   settings.set(key, value)
+  if (key === 'allScreens' || key === 'screen') advanceBanners?.refresh()
   if (['microbreakInterval', 'longBreakInterval', 'microbreak', 'break'].includes(key)) breakPlanner.replan()
   for (const type of ['microbreak', 'break']) {
     if (key === `${type}Notification` || key === `${type}NotificationInterval`) breakPlanner.updateNotificationSchedule(type)
@@ -1764,13 +1887,21 @@ ipcMain.on('restore-defaults', (event) => {
   const dialogOpts = {
     type: 'question',
     title: i18next.t('main.restoreDefaults'),
+    defaultId: 1,
+    cancelId: 1,
     message: i18next.t('main.warning'),
     buttons: [i18next.t('main.continue'), i18next.t('main.cancel')]
   }
   dialog.showMessageBox(dialogOpts).then(async (returnValue) => {
     if (returnValue.response === 0) {
       log.info('Stretchly: restoring default settings')
-      settings.store = { ...defaultSettings, isFirstRun: false, __internal__: settings.get('__internal__') }
+      settings.store = {
+        ...defaultSettings,
+        language: guideLanguage(systemLanguages()),
+        followSystemLanguage: true,
+        isFirstRun: false,
+        __internal__: settings.get('__internal__')
+      }
       initialize(false)
       event.sender.reload()
     }

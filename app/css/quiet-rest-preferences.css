@@ -80,8 +80,8 @@ html[lang="en"] .rest-brand strong { font-size: 18px; }
 .schedule-unit { font-size: 12px; line-height: 18px; font-weight: 400; color: var(--rest-muted); padding-inline: 6px; white-space: nowrap; }
 .quiet-preferences .schedule-input-shell button { box-shadow: none; border: 0; border-radius: 0; background: transparent; padding: 0; min-height: 0; }
 .schedule-steppers { display: flex; flex-direction: column; border-inline-start: 1px solid var(--rest-line); }
-.quiet-preferences .schedule-steppers button { width: 24px; height: 18px; font-size: 13px; line-height: 18px; }
-.quiet-preferences .schedule-input-shell .preset-trigger { width: 32px; min-width: 32px; height: 38px; border-inline-start: 1px solid var(--rest-line); border-start-end-radius: 9px; border-end-end-radius: 9px; }
+.quiet-preferences .schedule-steppers button { width: 28px; height: 24px; font-size: 14px; line-height: 24px; }
+.quiet-preferences .schedule-input-shell .preset-trigger { width: 32px; min-width: 32px; height: 48px; border-inline-start: 1px solid var(--rest-line); border-start-end-radius: 9px; border-end-end-radius: 9px; }
 .schedule-editor-actions { display: flex; gap: 8px; padding-top: 8px; }
 .quiet-preferences .schedule-editor-actions button { min-height: 30px; padding: 4px 12px; font-size: 12px; box-shadow: none; }
 .quiet-preferences .schedule-editor-actions [data-apply] { background: var(--rest-track); }
@@ -99,4 +99,49 @@ html[lang="en"] .rest-brand strong { font-size: 18px; }
 @media (prefers-color-scheme: dark) {
   .schedule-editor-error { color: #ffb4aa; }
   .schedule-input-shell:has([aria-invalid=true]) { border-color: #ffb4aa; }
+}
+
+.schedule-input-shell button:is(:hover, :active, :focus-visible),
+.schedule-input-shell .preset-trigger[aria-expanded=true] { background: var(--rest-track); }
+.quiet-preferences :is(.schedule-input-shell, .schedule-popover) :focus-visible {
+  outline: 2px solid var(--rest-ink);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+.quiet-preferences .schedule-popover button:hover { background: var(--rest-track); }
+.schedule-popover button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--rest-accent); }
+.settings-page > * { margin-inline: auto; }
+@media (max-width: 460px) {
+  body.quiet-preferences {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  body.quiet-preferences:has(.custom-message) { grid-template-rows: auto auto minmax(0, 1fr); }
+  .quiet-preferences .custom-message { grid-column: 1; }
+  .quiet-preferences .navigation {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-row: 1;
+    gap: 4px;
+    padding: 8px;
+  }
+  .navigation .rest-brand { display: none; }
+  .navigation > a > div { flex-direction: column; padding: 6px 2px; gap: 4px; text-align: center; font-size: 12px; line-height: 16px; }
+  .settings-page { padding: 16px 12px; }
+  .settings-card { padding: 12px; }
+}
+
+.schedule-notice {
+  margin-block: 4px 12px;
+  padding: 8px 12px;
+  border-radius: var(--settings-control-radius);
+  color: var(--rest-ink);
+  background: var(--rest-track);
+  font-size: var(--settings-caption-size);
+}
+@media (max-width: 540px) {
+  .product-card { gap: 12px; }
+  .product-card > img { width: 44px; height: 44px; }
+  .product-card h2 { font-size: 18px; line-height: 24px; }
+  .settings-row:has(.settings-segmented) { flex-direction: column; align-items: flex-start; gap: 8px; }
 }

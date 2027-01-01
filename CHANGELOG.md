@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.3.0] - 2027-01-01
+- Choose a break plan during setup and try a 10-second break without changing your schedule.
+- Configure separate advance reminders for short and long breaks. New profiles default to 30 seconds.
+- On macOS, show silent countdown banners on selected displays, including full-screen Spaces, without taking focus or intercepting clicks.
+- Improve the menu bar countdown, language switching, settings controls and the first frame of break windows.
+
 ## [0.2.3] - 2026-11-13
 - Added matching light and dark illustrations for short and long break reminders.
 - Centered reminder controls beside the artwork on wide displays.

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 132">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#9bded3"/><stop offset=".7" stop-color="#f3f9d0"/></linearGradient>
+    <linearGradient id="hill" x2=".8" y2=".6"><stop stop-color="#d3e88c"/><stop offset="1" stop-color="#68bf8d"/></linearGradient>
+    <linearGradient id="leaf" x2="0" y2="1"><stop stop-color="#55b986"/><stop offset="1" stop-color="#107561"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h320v132H0z"/>
+  <path fill="#fff" opacity=".6" d="M16 37q9-6 20-5c9-12 26-13 37 0q15-1 22 5zm179 14q7-5 14-4c7-10 24-10 30 0q9 0 13 4z"/>
+  <path fill="#90cba6" d="M0 66q47-20 113 3t94-1q62-28 113-9v73H0"/>
+  <path fill="#51ac8b" d="M0 63q44 1 121 31l199 7v31H0"/>
+  <path fill="url(#hill)" d="M0 116Q133 60 320 83V132H0"/>
+  <path fill="#fff5be" d="M89 132c10-17 81-22 64-31s-28-11-3-18c-13 7-11 8 13 16s-27 22-35 33"/>
+  <path fill="#2d9576" d="M320 73Q241 84 183 132H320"/>
+  <path fill="#167665" d="M0 102q42 2 87 30H0M320 94q-49 18-74 38h74"/>
+  <ellipse cx="141" cy="85" rx="25" ry="2" fill="#3d9376" opacity=".4"/>
+  <path fill="url(#leaf)" d="M121 50c0-13 10-23 22-22 10-12 32-5 33 10 21 5 17 33-1 33-13 9-23 7-33 2-23 5-34-14-21-23"/>
+  <path stroke="#175e50" stroke-width="3" stroke-linecap="round" fill="none" d="M151 84V50m0 19 14-14m-14 7-10-9"/>
+  <path fill="#fff8b8" d="M50 111h3v3h-3zm12 3h3v3h-3zm8-5h3v3h-3zm164 5h3v3h-3zm15-7h3v3h-3zm7 5h3v3h-3z"/>
+</svg>

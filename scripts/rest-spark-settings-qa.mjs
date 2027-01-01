@@ -47,12 +47,15 @@ app.whenReady().then(async () => {
       const before = config()[key]
       await js(`document.querySelector('#${id}').click()`)
       await delay(180)
+      if (key.endsWith('Notification')) {
+        verify(await js(`document.querySelector('#${key}Interval').disabled === ${before}`), `lead time follows toggle: ${key}`)
+      }
       verify(config()[key] === !before, `real toggle persistence: ${key}`)
       await js(`document.querySelector('#${id}').click()`)
       await delay(180)
       verify(config()[key] === before, `toggle can restore: ${key}`)
     }
-    for (const [id, value, key, expected] of [['miniBreakEvery', '20', 'microbreakInterval', 1200000], ['miniBreakFor', '80', 'microbreakDuration', 80000], ['longBreakEvery', '60', 'longBreakInterval', 3600000], ['longBreakFor', '6', 'breakDuration', 360000], ['trayIconStyle', 'time', 'trayIconStyle', 'time'], ['trayIconStyle', 'progress', 'trayIconStyle', 'progress']]) {
+    for (const [id, value, key, expected] of [['microbreakNotificationInterval', '15000', 'microbreakNotificationInterval', 15000], ['breakNotificationInterval', '60000', 'breakNotificationInterval', 60000], ['miniBreakEvery', '20', 'microbreakInterval', 1200000], ['miniBreakFor', '80', 'microbreakDuration', 80000], ['longBreakEvery', '60', 'longBreakInterval', 3600000], ['longBreakFor', '6', 'breakDuration', 360000], ['trayIconStyle', 'time', 'trayIconStyle', 'time'], ['trayIconStyle', 'progress', 'trayIconStyle', 'progress']]) {
       await js(`(() => { const input = document.querySelector('#${id}'); input.value = '${value}'; input.dispatchEvent(new Event(input.type === 'number' ? 'input' : 'change')); if (input.type === 'number') input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`)
       await delay(250)
       verify(config()[key] === expected, `real selector persistence: ${key} = ${expected}`)
@@ -100,6 +103,10 @@ app.whenReady().then(async () => {
     await delay(200)
     verify(!config().microbreak && config().break, 'cannot persist both break types disabled')
     const snapshot = readFileSync(join(profile, 'config.json'), 'utf8')
+    verify(await js("document.querySelector('.schedule-notice:not([hidden])')?.textContent.length > 0"), 'last enabled reminder has localized inline feedback')
+    await js("document.querySelector('.schedule-notice:not([hidden])').scrollIntoView({block:'center'})")
+    await delay(200)
+    writeFileSync(join(evidence, 'schedule-notice.png'), (await prefs.webContents.capturePage()).toPNG())
     const originalDialog = dialog.showMessageBox
     let confirmation
     dialog.showMessageBox = async options => { confirmation = options; return { response: 1 } }
@@ -111,6 +118,7 @@ app.whenReady().then(async () => {
     await js("document.querySelector('#restore-defaults').click()")
     await delay(1000)
     dialog.showMessageBox = originalDialog
+    verify(config().followSystemLanguage === true && !config().isFirstRun, 'restoring defaults restores automatic language without replaying onboarding')
     verify(config().microbreak && config().break && config().microbreakDuration === 30000, 'confirmed restore reloads real default settings')
     verify(await js("document.querySelector('#miniBreakFor').value === '30'"), 'restored defaults bind after reload')
     writeFileSync(join(evidence, 'layout-matrix.json'), JSON.stringify(layouts, null, 2))

@@ -3,7 +3,7 @@ import HtmlTranslate from './utils/htmlTranslate.js'
 import { MINT_COLOR } from './utils/settingsTheme.js'
 import applyBreakHealthEffect from './utils/breakHealthEffect.js'
 import './platform.js'
-import { showBreakProgress } from './utils/quietRestProgress.js'
+import { bindBreakShortcut, showBreakProgress, signalBreakAfterPaint } from './utils/quietRestProgress.js'
 
 window.onload = async (event) => {
   const [idea, started, duration, strictMode, postpone,
@@ -51,10 +51,7 @@ window.onload = async (event) => {
   const opacity = await window.settings.get('transparentMode') ? await window.settings.get('opacity') : 1
   document.body.style.setProperty('--rest-opacity', opacity)
 
-  document.querySelectorAll('.tiptext').forEach(async tt => {
-    const keyboardShortcut = await window.settings.get('endBreakShortcut')
-    tt.innerHTML = window.utils.formatKeyboardShortcut(keyboardShortcut)
-  })
+  bindBreakShortcut()
 
   const restriction = document.querySelector('#break-restriction')
   const messages = Object.fromEntries(await Promise.all(['strict', 'postponeUnavailable'].map(async key => [
@@ -118,5 +115,5 @@ window.onload = async (event) => {
     progressTime.setAttribute('aria-label', await window.utils.formatElapsedDuration(Date.now() - started, locale))
   })
 
-  await window.breaks.signalLoaded()
+  await signalBreakAfterPaint()
 }

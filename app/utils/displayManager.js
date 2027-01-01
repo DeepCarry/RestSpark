@@ -6,6 +6,12 @@ class DisplayManager {
     this.settings = settings
   }
 
+  configureBreakSpaces (win, platform = process.platform) {
+    // A macOS full-screen Space needs explicit auxiliary window participation.
+    if (platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+    else win.setVisibleOnAllWorkspaces(true)
+  }
+
   getDisplayCount () {
     return screen.getAllDisplays().length
   }

@@ -17,6 +17,8 @@ let locale
 let snapshot
 let interval
 let refreshing = false
+let generation = 0
+let pending = false
 let visible = false
 let labels
 const labelKeys = ['running', 'paused', 'focusActive', 'focusUnavailable', 'idle', 'power', 'exclusion', 'noBreak', 'onBreak',
@@ -49,7 +51,7 @@ async function render (state) {
         button.onclick = () => act('select', choice.id)
         return button
       }))
-      el('choices').firstElementChild?.focus()
+      el('choices').firstElementChild?.focus({ preventScroll: true })
     }
     el('choices').querySelectorAll('button span').forEach((time, index) => {
       const formatted = formatDate(state.choices[index].until)
@@ -96,21 +98,41 @@ async function render (state) {
     return plan.enabled ? `${name} ${minutes.format(plan.interval / 60000)} / ${duration}` : `${name} ${labels.off}`
   })
   setText('summary', [labels[state.preset], ...cadence].join(' · '))
-  if (snapshot?.view === 'options') el(paused ? 'resume' : 'pause').focus()
+  if (snapshot?.view === 'options') el(paused ? 'resume' : 'pause').focus({ preventScroll: true })
 }
 
+const surface = document.querySelector('.popover-surface')
+function fitContent () {
+  if (visible && snapshot) window.popover.resize(snapshot.view, surface.getBoundingClientRect().height)
+}
+
+// Also catch delayed translation, font loading and wrapping within the same view.
+new window.ResizeObserver(fitContent).observe(surface, { box: 'border-box' })
+
 async function refresh () {
-  if (!visible || refreshing) return
+  if (!visible) return
+  if (refreshing) {
+    pending = true
+    return
+  }
+  const current = generation
   refreshing = true
   try {
     const state = await window.popover.read()
-    if (state && visible) {
+    if (state && current === generation) {
       await render(state)
+      if (current !== generation) return
+      const changed = snapshot?.view !== state.view
       snapshot = state
-      document.querySelector('.popover-surface').classList.add('loaded')
+      if (changed) fitContent()
+      surface.classList.add('loaded')
     }
   } finally {
     refreshing = false
+    if (pending) {
+      pending = false
+      refresh()
+    }
   }
 }
 
@@ -126,11 +148,12 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') act(snapshot?.view === 'options' ? 'back' : 'dismiss')
 })
 window.popover.onVisibility(show => {
+  generation++
   visible = show
+  surface.classList.remove('loaded')
   clearInterval(interval)
   if (show) {
     snapshot = null
-    document.querySelector('.popover-surface').classList.remove('loaded')
     refresh()
     interval = setInterval(refresh, 1000)
   }

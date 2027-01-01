@@ -27,6 +27,18 @@ describe('DisplayManager', function () {
     }
   })
 
+  it('includes full-screen Spaces on the built-in display and both external displays', () => {
+    const displays = [-1440, 0, 1440].map(x => ({ bounds: { x, y: 0, width: 1440, height: 900 } }))
+    screen.getAllDisplays.mockReturnValueOnce(displays)
+    const manager = new DisplayManager({ get: () => true })
+    const windows = Array.from({ length: manager.getDisplayCount() }, () => ({ setVisibleOnAllWorkspaces: vi.fn() }))
+    expect(windows).toHaveLength(3)
+    for (const win of windows) {
+      manager.configureBreakSpaces(win, 'darwin')
+      expect(win.setVisibleOnAllWorkspaces).toHaveBeenCalledWith(true, { visibleOnFullScreen: true })
+    }
+  })
+
   describe('Mathematical Calculations', function () {
     beforeEach(function () {
       mockSettings.get.mockImplementation((key) => {

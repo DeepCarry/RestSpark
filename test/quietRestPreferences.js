@@ -135,7 +135,11 @@ describe('Quiet Rest preferences', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(saved.microbreak).toBe(false)
     expect(saved.break).toBe(true)
-    expect(window.alert).toHaveBeenCalledOnce()
+    expect(window.alert).not.toHaveBeenCalled()
+    const notice = document.querySelector('#enableLongBreaks').closest('section').querySelector('[role=alert]')
+    expect(notice.hidden).toBe(false)
+    document.querySelector('#enableMiniBreaks').click()
+    expect(notice.hidden).toBe(true)
   })
   it('updates translated units without resetting values and associates range outputs', async () => {
     await translate()

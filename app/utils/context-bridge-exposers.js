@@ -32,6 +32,7 @@ function exposeBreaks (type) {
     finishBreak: (manualAwaiting) => ipcRenderer.send(`finish-${type}-break`, false, manualAwaiting),
     postponeBreak: () => ipcRenderer.send(`postpone-${type}-break`),
     signalLoaded: () => ipcRenderer.send(`${type}-break-loaded`),
+    onShortcut: callback => ipcRenderer.once('break-shortcut', (_event, shortcut) => callback(shortcut)),
     onEnterManualAwait: (callback) => ipcRenderer.on('enter-manual-await', (_e, which) => callback(which)),
     sanitizeIdea: (value) => sanitizeIdea(value)
   })
@@ -79,7 +80,7 @@ function exposeStretchly () {
       () => callback()),
     onPlaySound: (callback) => ipcRenderer.on('play-sound',
       (_event, file, volume, preview) => callback(file, volume, preview)),
-    onGentlePreview: callback => ipcRenderer.on('show-gentle-preview', (_event, title, body, silent) => callback(title, body, silent)),
+    onGentlePreview: callback => ipcRenderer.on('show-gentle-preview', (_event, title, body) => callback(title, body)),
     onCloseGentlePreview: callback => ipcRenderer.on('close-gentle-preview', () => callback()),
     focusStatus: () => ipcRenderer.invoke('focus-status'),
     onFocusStatus: callback => ipcRenderer.on('focus-status', (_event, status) => callback(status)),

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 132">
+  <defs>
+    <linearGradient id="night" x2="0" y2="1"><stop stop-color="#294470"/><stop offset=".6" stop-color="#799ec1"/><stop offset="1" stop-color="#bce1d2"/></linearGradient>
+    <path id="fir" d="m0 0-6 16 3-1-7 14 5-2-8 16h26L5 27l5 2-7-14 3 1z"/>
+  </defs>
+  <path fill="url(#night)" d="M0 0h320v132H0z"/>
+  <path fill="#fff5ce" d="M174 20a19 19 0 1 0 20 27 19 19 0 0 1-20-27"/>
+  <path fill="#dafaf5" d="m84 25 1 5 5 1-5 1-1 5-1-5-5-1 5-1zm145 15 1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+  <path stroke="#fff" stroke-width="2.4" stroke-linecap="round" d="M35 21h.1M49 49h.1M122 46h.1M137 16h.1M201 27h.1M262 18h.1M271 55h.1M94 58h.1"/>
+  <path fill="#507c9b" d="M0 73 35 48 77 82 113 60 159 97 198 72 221 84 264 49 320 79V132H0"/>
+  <path fill="#a8cbd7" d="m88 75 25-15 24 19-23-9-4 5-4-6zm154-8 22-18 32 17-31-9-6 6-3-3z"/>
+  <path fill="#305a77" d="M0 62q69 18 106 46l89-9q65-25 125-34v67H0"/>
+  <path fill="#24485e" d="M0 72q55 20 146 41 45-21 174-31v50H0"/>
+  <g fill="#15334a">
+    <path d="M0 98q80 1 173 34H0M320 91q-35 0-141 41h141"/>
+    <use href="#fir" transform="translate(18 53) scale(1.4)"/><use href="#fir" x="39" y="75"/><use href="#fir" x="69" y="71"/><use href="#fir" transform="translate(92 91) scale(.65)"/>
+    <use href="#fir" transform="translate(230 89) scale(.75)"/><use href="#fir" x="259" y="71"/><use href="#fir" transform="translate(283 47) scale(1.4)"/><use href="#fir" x="308" y="62"/>
+  </g>
+</svg>
